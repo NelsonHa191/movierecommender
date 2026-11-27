@@ -13,6 +13,10 @@ export interface Movie {
   vote_count?: number;
   popularity?: number;
   genre_ids?: number[];
+  /** Hybrid recommender score, 0-1 (only on recommendations). */
+  match?: number;
+  /** Why the model matched it, e.g. "Directed by Christopher Nolan". */
+  reasons?: string[];
 }
 
 export interface MovieDetails extends Movie {
@@ -87,7 +91,9 @@ export class MovieRecommenderService {
       vote_average: m.vote_average,
       vote_count: m.vote_count,
       popularity: m.popularity,
-      genre_ids: m.genre_ids
+      genre_ids: m.genre_ids,
+      match: m.match,
+      reasons: m.reasons
     };
   }
 }

@@ -8,6 +8,7 @@ import express, { NextFunction, Request, Response } from 'express';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Candidate, FilmFeatures, rank } from './server/recommender';
 
 // Load secrets from a local .env file when present (never committed; see .env.example).
 // In production, set TMDB_API_KEY in the host's environment settings instead.
@@ -112,6 +113,48 @@ function rateLimit(req: Request, res: Response, next: NextFunction) {
 
 const isMovieId = (v: string) => /^\d{1,10}$/.test(v);
 
+const MOVIE_FIELDS = [
+  'id', 'title', 'release_date', 'overview', 'poster_path', 'backdrop_path',
+  'vote_average', 'vote_count', 'popularity', 'genre_ids'
+];
+
+function pick(obj: any, keys: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if (obj?.[k] !== undefined) out[k] = obj[k];
+  return out;
+}
+
+/** Runs `fn` over `items` with at most `limit` in flight; results keep input order. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+/** TMDB details (or a bare list entry, as a fallback) -> model features. */
+function toFeatures(m: any): FilmFeatures {
+  const director = m.credits?.crew?.find((c: any) => c.job === 'Director');
+  return {
+    id: m.id,
+    title: m.title ?? '',
+    genres: m.genres ?? (m.genre_ids ?? []).map((gid: number) => ({ id: gid, name: '' })),
+    keywords: m.keywords?.keywords ?? [],
+    director: director ? { id: director.id, name: director.name } : undefined,
+    cast: (m.credits?.cast ?? []).map((c: any) => ({ id: c.id, name: c.name })),
+    collectionId: m.belongs_to_collection?.id,
+    overview: m.overview ?? '',
+    voteAverage: m.vote_average ?? 0,
+    voteCount: m.vote_count ?? 0
+  };
+}
+
 /** Wraps a handler: validated input in, JSON out, errors never leak internals. */
 const route =
   (handler: (req: Request) => Promise<{ body: unknown; maxAge: number }>) =>
@@ -155,21 +198,78 @@ api.get(
   route(async () => ({ body: await tmdb('/genre/movie/list', {}, 86_400), maxAge: 86_400 })),
 );
 
+/** Full TMDB details with credits and keywords (one cached request per film). */
+const movieDetails = (id: number | string) =>
+  tmdb(`/movie/${id}`, { append_to_response: 'credits,keywords' }, 86_400) as Promise<any>;
+
 api.get(
   '/movie/:id',
   route(async req => {
     const id = String(req.params['id']);
     if (!isMovieId(id)) throw new ProxyError(400, 'invalid movie id');
-    return { body: await tmdb(`/movie/${id}`, { append_to_response: 'credits' }, 86_400), maxAge: 3600 };
+    const m = await movieDetails(id);
+    // Send the browser only what the page shows.
+    const body = {
+      ...pick(m, MOVIE_FIELDS),
+      genres: m.genres ?? [],
+      runtime: m.runtime,
+      tagline: m.tagline,
+      credits: {
+        crew: (m.credits?.crew ?? []).filter((c: any) => c.job === 'Director').map((c: any) => pick(c, ['name', 'job'])),
+        cast: (m.credits?.cast ?? []).slice(0, 5).map((c: any) => pick(c, ['name']))
+      }
+    };
+    return { body, maxAge: 3600 };
   }),
 );
 
+/**
+ * Hybrid recommendations: TMDB supplies audience-based candidates, our content model
+ * (src/server/recommender.ts) re-ranks them and explains each match.
+ */
 api.get(
   '/movie/:id/recommendations',
   route(async req => {
     const id = String(req.params['id']);
     if (!isMovieId(id)) throw new ProxyError(400, 'invalid movie id');
-    return { body: await tmdb(`/movie/${id}/recommendations`, {}, 21_600), maxAge: 3600 };
+
+    const [seedRaw, recs, similar] = await Promise.all([
+      movieDetails(id),
+      tmdb(`/movie/${id}/recommendations`, {}, 21_600) as Promise<any>,
+      (tmdb(`/movie/${id}/similar`, {}, 21_600) as Promise<any>).catch(() => ({ results: [] }))
+    ]);
+
+    // Merge both lists, remembering each film's position in each.
+    const pool = new Map<number, { listing: any; recRank?: number; similarRank?: number }>();
+    (recs.results ?? []).forEach((m: any, i: number) => pool.set(m.id, { listing: m, recRank: i }));
+    (similar.results ?? []).forEach((m: any, i: number) => {
+      const entry = pool.get(m.id);
+      if (entry) entry.similarRank = i;
+      else pool.set(m.id, { listing: m, similarRank: i });
+    });
+    pool.delete(Number(id));
+    const entries = [...pool.values()].filter(e => e.listing.poster_path);
+
+    // Details for every candidate (keywords, cast, crew), a few at a time to respect TMDB's limits.
+    const details = await mapLimit(entries, 8, e => movieDetails(e.listing.id).catch(() => null));
+
+    const seed = toFeatures(seedRaw);
+    const candidates: Candidate[] = entries.map((e, i) => ({
+      film: toFeatures(details[i] ?? e.listing),
+      recRank: e.recRank,
+      similarRank: e.similarRank
+    }));
+    const byId = new Map(entries.map(e => [e.listing.id, e.listing]));
+
+    const results = rank(seed, candidates)
+      .slice(0, 20)
+      .map(s => ({
+        ...pick(byId.get(s.id), MOVIE_FIELDS),
+        match: Math.round(s.score * 100) / 100,
+        reasons: s.reasons
+      }));
+
+    return { body: { results }, maxAge: 3600 };
   }),
 );
 

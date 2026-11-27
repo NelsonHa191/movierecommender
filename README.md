@@ -1,8 +1,29 @@
 # Movie Recommender
 
 Name one film you love and get a list of what to watch next. Search any title, pick it, and the app
-shows its details alongside recommendations from [TMDB](https://www.themoviedb.org/), plus what's
-trending today or this week.
+shows its details alongside ranked, explained recommendations, plus what's trending today or this week.
+Film data comes from [TMDB](https://www.themoviedb.org/).
+
+## How the recommender works
+
+A hybrid model in [`src/server/recommender.ts`](src/server/recommender.ts), run on the server for
+every pick:
+
+1. **Candidates.** TMDB's audience-based *recommendations* and *similar* lists for the film you
+   picked, merged (about 40 films).
+2. **Features.** For the seed and every candidate: keywords, genres, people (director weighted
+   double, cast weighted by billing), series, and plot words from the overview (stopwords removed,
+   plurals folded).
+3. **Content similarity.** Each feature field is a TF-IDF vector over the candidate pool, so rare
+   overlaps ("wormhole") count more than common ones ("Drama"). The seed is compared with each
+   candidate by cosine similarity per field, and the fields blend with fixed weights
+   (keywords .30, genres .20, people .20, plot .20, series .10).
+4. **Hybrid score.** `0.7 × content + 0.2 × TMDB audience rank + 0.1 × Bayesian rating prior`.
+   The top 20 are shown with a match tier and the overlap that drove the match
+   ("Directed by Christopher Nolan", "Also about wormhole and spacecraft").
+
+The weights are hand-set, not learned; the next step would be collaborative filtering trained on
+MovieLens ratings to replace TMDB as the candidate source.
 
 Built with Angular 22 (standalone components, signals, new control flow) and
 [Motion](https://motion.dev) for entrances and transitions. Visual direction lives in
@@ -41,6 +62,7 @@ npm test
 | Path | What it is |
 |---|---|
 | `src/server.ts` | Express server: TMDB proxy (holds the key), security headers, rate limit |
+| `src/server/recommender.ts` | The hybrid recommender (TF-IDF + cosine, blended scoring, explanations) |
 | `src/app/services/movie-recommender.service.ts` | Client for the `/api` proxy: search, trending, details + credits, recommendations |
 | `src/app/pages/search/` | The page: hero search, spotlight, recommendations, trending |
 | `src/app/components/movie-card/` | Poster card (rating to two decimals, hover lift and zoom) |

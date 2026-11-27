@@ -547,6 +547,14 @@
   letter-spacing: -0.035em;
 }
 
+.block__note {
+  flex-basis: 100%;
+  max-width: 68ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
 .block__count {
   font-size: 13px;
   color: var(--ink-3);

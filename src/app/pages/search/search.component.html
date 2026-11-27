@@ -171,6 +171,10 @@
         @if (!recsLoading() && recs().length) {
           <p class="block__count">{{ recs().length }} films</p>
         }
+        <p class="block__note">
+          Ranked by a hybrid model: TF-IDF similarity across keywords, genres, cast, crew and plot,
+          blended with TMDB’s audience-based picks and a rating prior.
+        </p>
       </div>
 
       @if (recsLoading()) {

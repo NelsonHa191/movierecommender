@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { SearchComponent } from './search.component';
 
 describe('SearchComponent', () => {
@@ -8,9 +9,9 @@ describe('SearchComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [SearchComponent]
-    })
-    .compileComponents();
+      imports: [SearchComponent],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()]
+    }).compileComponents();
 
     fixture = TestBed.createComponent(SearchComponent);
     component = fixture.componentInstance;
@@ -19,5 +20,10 @@ describe('SearchComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('formats runtime as hours and minutes', () => {
+    expect(component.runtime(142)).toBe('2h 22m');
+    expect(component.runtime(45)).toBe('45m');
   });
 });

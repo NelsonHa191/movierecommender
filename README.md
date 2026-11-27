@@ -1,59 +1,57 @@
-# MovieRecommender
+# Movie Recommender
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.1.5.
+Name one film you love and get a list of what to watch next. Search any title, pick it, and the app
+shows its details alongside recommendations from [TMDB](https://www.themoviedb.org/), plus what's
+trending today or this week.
 
-## Development server
+Built with Angular 22 (standalone components, signals, new control flow) and
+[Motion](https://motion.dev) for entrances and transitions. Visual direction lives in
+[`DESIGN.md`](./DESIGN.md) (cinematic, dark, posters carry the colour).
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Run it
 
 ```bash
-ng generate component component-name
+npm install
+cp .env.example .env   # then put your TMDB key in .env
+npm start              # http://localhost:4200
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Get a key at <https://www.themoviedb.org/settings/api>.
+
+## Security
+
+- **The TMDB key never reaches the browser.** The app calls this server's `/api/*` routes
+  (`src/server.ts`), which add the key server-side and forward to TMDB. The key is read from the
+  `TMDB_API_KEY` environment variable (`.env` locally; your host's settings in production).
+  `.env` is git-ignored: never commit it.
+- The proxy only allows five read-only endpoints, validates every input, caches responses, and rate
+  limits each visitor (90 requests a minute).
+- Every response carries a strict Content-Security-Policy, HSTS, `X-Frame-Options: DENY`,
+  `nosniff`, a referrer policy and a permissions policy.
+
+## Build and test
 
 ```bash
-ng generate --help
+npm run build
+npm test
 ```
 
-## Building
+## Project layout
 
-To build the project run:
+| Path | What it is |
+|---|---|
+| `src/server.ts` | Express server: TMDB proxy (holds the key), security headers, rate limit |
+| `src/app/services/movie-recommender.service.ts` | Client for the `/api` proxy: search, trending, details + credits, recommendations |
+| `src/app/pages/search/` | The page: hero search, spotlight, recommendations, trending |
+| `src/app/components/movie-card/` | Poster card (rating to two decimals, hover lift and zoom) |
+| `src/app/motion/reveal.directive.ts` | `appReveal`: one-shot Motion entrance, honours reduced motion |
+| `src/styles.scss` | Design tokens, buttons, links |
 
-```bash
-ng build
-```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Deploying the server build
 
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+`npm run build` then `npm run serve:ssr:movie-recommender` serves on port 4000. Set
+`TMDB_API_KEY` in the host's environment (it is a server-side secret; it must not be put in any
+`src/` file). Angular only answers
+requests for allow-listed hosts (`localhost` is set in `angular.json`); add your domain there under
+`security.allowedHosts`, or set `NG_ALLOWED_HOSTS=yourdomain.com` on the host.

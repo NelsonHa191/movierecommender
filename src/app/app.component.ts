@@ -1,15 +1,10 @@
 import { Component } from '@angular/core';
-import { RouterOutlet, RouterModule } from '@angular/router';
-import { SearchComponent } from './pages/search/search.component';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  template: `
-    <router-outlet></router-outlet>
-  `,
   standalone: true,
-  imports: [SearchComponent, RouterOutlet, RouterModule]
+  imports: [RouterOutlet],
+  template: `<router-outlet />`
 })
-export class AppComponent {
-  title = 'movie-recommender';
-}
+export class AppComponent {}

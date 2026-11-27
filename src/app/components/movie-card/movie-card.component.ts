@@ -1,54 +1,39 @@
-import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, computed, input, output } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { Movie } from '../../services/movie-recommender.service';
 
 @Component({
   selector: 'app-movie-card',
-  template: `
-    <div class="movie-card">
-      <img 
-        *ngIf="movie.poster_path" 
-        [src]="movie.poster_path" 
-        [alt]="movie.title"
-        class="movie-poster"
-      >
-      <div class="movie-details">
-        <h3>{{ movie.title }}</h3>
-        <p *ngIf="movie.release_date">
-          Release Date: {{ movie.release_date | date:'mediumDate' }}
-        </p>
-        <p *ngIf="movie.vote_average">
-          Rating: {{ movie.vote_average }}/10
-        </p>
-        <p *ngIf="movie.overview" class="movie-overview">
-          {{ movie.overview | slice:0:150 }}...
-        </p>
-      </div>
-    </div>
-  `,
-  styles: [`
-    .movie-card {
-      border: 1px solid #ddd;
-      margin: 10px;
-      padding: 10px;
-      display: flex;
-      max-width: 500px;
-    }
-    .movie-poster {
-      max-width: 150px;
-      margin-right: 15px;
-    }
-    .movie-details {
-      flex-grow: 1;
-    }
-    .movie-overview {
-      font-size: 0.9em;
-      color: #666;
-    }
-  `],
   standalone: true,
-  imports: [CommonModule]
+  imports: [DecimalPipe],
+  template: `
+    <button type="button" class="card" (click)="picked.emit(movie())" [attr.aria-label]="'Get recommendations like ' + movie().title">
+      <div class="card__frame">
+        @if (movie().poster_path) {
+          <img class="card__img" [src]="movie().poster_path" [alt]="" loading="lazy" decoding="async" />
+        } @else {
+          <div class="card__fallback"><span>{{ movie().title }}</span></div>
+        }
+        @if (rank()) {
+          <span class="card__rank">{{ rank() }}</span>
+        }
+        @if (movie().vote_average) {
+          <span class="card__rating" [class.card__rating--high]="(movie().vote_average ?? 0) >= 7.5">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8l2.5 5.4 5.9.7-4.4 4 1.2 5.8L10 14.8l-5.2 2.9 1.2-5.8-4.4-4 5.9-.7z"/></svg>
+            {{ movie().vote_average | number: '1.2-2' }}
+          </span>
+        }
+      </div>
+      <span class="card__title">{{ movie().title }}</span>
+      <span class="card__meta">{{ year() || 'TBA' }}</span>
+    </button>
+  `,
+  styleUrl: './movie-card.component.scss'
 })
 export class MovieCardComponent {
-  @Input() movie!: Movie;
+  movie = input.required<Movie>();
+  rank = input<number | null>(null);
+  picked = output<Movie>();
+
+  year = computed(() => this.movie().release_date?.slice(0, 4));
 }

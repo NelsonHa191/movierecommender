@@ -1,1 +1,232 @@
-<p>search works!</p>
+<a class="skip" href="#trending">Skip to trending</a>
+
+<header class="nav wrap">
+  <a class="nav__mark" href="/" aria-label="Movie Recommender home">
+    <span class="nav__dot" aria-hidden="true"></span>
+    Movie Recommender
+  </a>
+  <a class="nav__link" href="https://www.themoviedb.org/" target="_blank" rel="noopener">Data by TMDB</a>
+</header>
+
+<!-- HERO ------------------------------------------------------------------>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero__bg" aria-hidden="true">
+    @for (f of featuredList(); track f.tmdb_id) {
+      <img appReveal revealFrom="scale" [revealDuration]="1.6" [src]="f.backdrop_path" alt="" />
+    }
+  </div>
+
+  <div class="hero__inner wrap">
+    <p class="eyebrow" appReveal [revealDelay]="0.05">Film recommendations</p>
+    <h1 id="hero-title" class="hero__title">
+      <span class="line" appReveal [revealDelay]="0.12">Name one film you love.</span>
+      <span class="line line--dim" appReveal [revealDelay]="0.22">Find what to watch next.</span>
+    </h1>
+
+    <div class="search" appReveal [revealDelay]="0.36">
+      <div class="search__box" [class.search__box--open]="showDropdown()">
+        <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          #searchInput
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="search-results"
+          [attr.aria-expanded]="showDropdown()"
+          [attr.aria-activedescendant]="activeIndex() >= 0 ? 'opt-' + activeIndex() : null"
+          placeholder="Search a title, e.g. Interstellar"
+          autocomplete="off"
+          spellcheck="false"
+          [value]="query()"
+          (input)="onQuery($any($event.target).value)"
+          (keydown)="onKeydown($event)"
+          (focus)="dropdownOpen.set(true)"
+          (blur)="dropdownOpen.set(false)"
+        />
+        @if (searching()) {
+          <span class="spinner" aria-label="Searching"></span>
+        } @else if (query()) {
+          <button class="search__clear" type="button" (mousedown)="$event.preventDefault()" (click)="clearQuery()" aria-label="Clear search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        } @else {
+          <kbd class="search__kbd">Enter</kbd>
+        }
+      </div>
+
+      @if (showDropdown()) {
+        <ul id="search-results" class="results" role="listbox" appReveal revealFrom="fade" [revealDuration]="0.18">
+          @for (m of results(); track m.tmdb_id; let i = $index) {
+            <li
+              [id]="'opt-' + i"
+              role="option"
+              class="results__item"
+              [class.results__item--active]="i === activeIndex()"
+              [attr.aria-selected]="i === activeIndex()"
+              (mousedown)="$event.preventDefault()"
+              (mouseenter)="activeIndex.set(i)"
+              (click)="pick(m)"
+            >
+              <span class="results__thumb">
+                @if (m.poster_path) { <img [src]="m.poster_path" alt="" loading="lazy" /> }
+              </span>
+              <span class="results__text">
+                <span class="results__title">{{ m.title }}</span>
+                <span class="results__meta">
+                  {{ year(m) || 'TBA' }}
+                  @if (m.vote_average) { · ★ {{ m.vote_average | number: '1.2-2' }} }
+                </span>
+              </span>
+              <svg class="results__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </li>
+          } @empty {
+            @if (!searching()) {
+              <li class="results__empty" role="presentation">No films match “{{ query().trim() }}”.</li>
+            }
+          }
+        </ul>
+      }
+    </div>
+
+    @if (featured(); as f) {
+      <button class="hero__now" type="button" (click)="pick(f)" appReveal revealFrom="fade" [revealDelay]="0.6">
+        <span class="eyebrow">Trending now</span>
+        <span class="hero__now-title">{{ f.title }} <span class="dim">{{ year(f) }}</span></span>
+      </button>
+    }
+  </div>
+</section>
+
+<main>
+  <!-- SPOTLIGHT ------------------------------------------------------------>
+  @for (s of selectedList(); track s.tmdb_id) {
+    <section #spotlight class="spot" aria-labelledby="spot-title">
+      <div class="spot__bg" aria-hidden="true">
+        @if (s.backdrop_path) {
+          <img appReveal revealFrom="scale" [revealDuration]="1.2" [src]="s.backdrop_path" alt="" />
+        }
+      </div>
+
+      <div class="spot__inner wrap">
+        <div class="spot__poster">
+          @if (s.poster_path) {
+            <img [src]="s.poster_path" [alt]="s.title + ' poster'" />
+          }
+        </div>
+
+        <div class="spot__info">
+          <p class="eyebrow" appReveal [revealDelay]="0.1">Your pick</p>
+          <h2 id="spot-title" class="spot__title" appReveal [revealDelay]="0.16">{{ s.title }}</h2>
+
+          <ul class="spot__facts" appReveal [revealDelay]="0.22">
+            @if (year(s)) { <li>{{ year(s) }}</li> }
+            @if (s.runtime) { <li>{{ runtime(s.runtime) }}</li> }
+            @if (s.vote_average) {
+              <li class="spot__rating">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8l2.5 5.4 5.9.7-4.4 4 1.2 5.8L10 14.8l-5.2 2.9 1.2-5.8-4.4-4 5.9-.7z"/></svg>
+                <strong>{{ s.vote_average | number: '1.2-2' }}</strong>
+                @if (s.vote_count) { <span class="dim">({{ s.vote_count | number }} votes)</span> }
+              </li>
+            }
+          </ul>
+
+          @if (s.genres.length) {
+            <ul class="chips" appReveal [revealDelay]="0.26">
+              @for (g of s.genres; track g) { <li class="chip">{{ g }}</li> }
+            </ul>
+          }
+
+          @if (s.tagline) { <p class="spot__tagline" appReveal [revealDelay]="0.3">{{ s.tagline }}</p> }
+          @if (s.overview) { <p class="spot__overview" appReveal [revealDelay]="0.32">{{ s.overview }}</p> }
+
+          @if (s.director || s.cast.length) {
+            <dl class="spot__credits" appReveal [revealDelay]="0.38">
+              @if (s.director) {
+                <div><dt>Director</dt><dd>{{ s.director }}</dd></div>
+              }
+              @if (s.cast.length) {
+                <div><dt>Starring</dt><dd>{{ s.cast.join(', ') }}</dd></div>
+              }
+            </dl>
+          }
+
+          <div class="spot__actions" appReveal [revealDelay]="0.42">
+            <a class="btn btn--primary" [href]="'https://www.themoviedb.org/movie/' + s.tmdb_id" target="_blank" rel="noopener">
+              Open on TMDB
+              <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
+            </a>
+            <button class="btn btn--ghost" type="button" (click)="clearSelection()">Start over</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block wrap" aria-labelledby="recs-title">
+      <div class="block__head">
+        <h2 id="recs-title" class="block__title">
+          Because you picked <span class="accent-text">{{ s.title }}</span>
+        </h2>
+        @if (!recsLoading() && recs().length) {
+          <p class="block__count">{{ recs().length }} films</p>
+        }
+      </div>
+
+      @if (recsLoading()) {
+        <div class="grid">
+          @for (k of skeletons; track k) { <div class="skeleton"></div> }
+        </div>
+      } @else {
+        <ul class="grid">
+          @for (m of recs(); track m.tmdb_id; let i = $index) {
+            <li appReveal [revealDelay]="stagger(i)">
+              <app-movie-card [movie]="m" (picked)="pick($event)" />
+            </li>
+          } @empty {
+            <li class="empty">
+              TMDB has no recommendations for this title yet. Try a better-known film, or pick one from trending below.
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <!-- TRENDING ------------------------------------------------------------->
+  <section id="trending" class="block wrap" aria-labelledby="trending-title">
+    <div class="block__head">
+      <h2 id="trending-title" class="block__title">Trending films</h2>
+
+      <div class="seg" role="tablist" aria-label="Trending window">
+        <span class="seg__pill" [class.seg__pill--right]="trendingWindow() === 'week'" aria-hidden="true"></span>
+        <button role="tab" type="button" class="seg__btn" [attr.aria-selected]="trendingWindow() === 'day'" (click)="setWindow('day')">Today</button>
+        <button role="tab" type="button" class="seg__btn" [attr.aria-selected]="trendingWindow() === 'week'" (click)="setWindow('week')">This week</button>
+      </div>
+    </div>
+
+    @if (trendingError()) {
+      <div class="empty">
+        Couldn’t reach TMDB. Check your connection, then
+        <button class="link" type="button" (click)="retryTrending()">try again</button>.
+      </div>
+    } @else if (trendingLoading()) {
+      <div class="grid">
+        @for (k of skeletons; track k) { <div class="skeleton"></div> }
+      </div>
+    } @else {
+      <ul class="grid">
+        @for (m of trending(); track m.tmdb_id; let i = $index) {
+          <li appReveal [revealDelay]="stagger(i)">
+            <app-movie-card [movie]="m" [rank]="i < 10 ? i + 1 : null" (picked)="pick($event)" />
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <p class="foot__mark">Movie Recommender</p>
+  <p>Film data and images from <a class="link" href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+</footer>

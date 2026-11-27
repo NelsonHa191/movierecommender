@@ -1,16 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { MovieRecommenderService } from './movie-recommender.service';
 
 describe('MovieRecommenderService', () => {
-  let service: MovieRecommenderService;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(MovieRecommenderService);
-  });
-
   it('should be created', () => {
-    expect(service).toBeTruthy();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
+    expect(TestBed.inject(MovieRecommenderService)).toBeTruthy();
   });
 });

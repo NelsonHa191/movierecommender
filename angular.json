@@ -43,7 +43,7 @@
             "security": {
               "allowedHosts": [
                 "localhost",
-                "movie-recommender.nelson-ha.com"
+                "movierecommender-nelsonha.vercel.app"
               ]
             }
           },

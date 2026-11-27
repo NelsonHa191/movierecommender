@@ -78,13 +78,13 @@ other request to one function, `api/ssr.mjs`, which runs the server build (TMDB 
 pages).
 
 1. Import the GitHub repo in Vercel. The settings come from `vercel.json`; leave the framework preset alone.
-2. Settings → Environment Variables:
-   - `TMDB_API_KEY`: your TMDB key.
-   - `NG_ALLOWED_HOSTS`: any extra hostnames, comma-separated, e.g. `movierecommender.vercel.app`.
-     `localhost` and `movie-recommender.nelson-ha.com` are already allowed in `angular.json`.
-3. Settings → Domains: add `movie-recommender.nelson-ha.com`, then add the DNS record Vercel shows
-   (a `CNAME` for `movie-recommender` pointing at Vercel) at your domain registrar.
-4. Redeploy after changing environment variables.
+2. Settings → Environment Variables: `TMDB_API_KEY` = your TMDB key. Keep "Automatically expose
+   System Environment Variables" on (the rate limiter reads `VERCEL`).
+3. Redeploy after changing environment variables.
+
+The site runs at <https://movierecommender-nelsonha.vercel.app>. That host and `localhost` are
+allowed in `angular.json` (`security.allowedHosts`); any other hostname gets a 400. To serve another
+domain, add it there or list it in the `NG_ALLOWED_HOSTS` environment variable (comma-separated).
 
 To run the server build yourself: `npm run build`, then `npm run serve:ssr:movie-recommender`
 (port 4000, reads `.env`).

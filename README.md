@@ -42,7 +42,7 @@ Get a key at <https://www.themoviedb.org/settings/api>.
 ## Security
 
 - **The TMDB key never reaches the browser.** The app calls this server's `/api/*` routes
-  (`src/server.ts`), which add the key server-side and forward to TMDB. The key is read from the
+  (`src/server/main.ts`), which add the key server-side and forward to TMDB. The key is read from the
   `TMDB_API_KEY` environment variable (`.env` locally; your host's settings in production).
   `.env` is git-ignored: never commit it.
 - The proxy only allows five read-only endpoints, validates every input, caches responses, and rate
@@ -61,7 +61,8 @@ npm test
 
 | Path | What it is |
 |---|---|
-| `src/server.ts` | Express server: TMDB proxy (holds the key), security headers, rate limit |
+| `src/server/main.ts` | Express server: TMDB proxy (holds the key), security headers, rate limit |
+| `api/ssr.mjs`, `vercel.json` | Vercel deployment: one function runs the server build |
 | `src/server/recommender.ts` | The hybrid recommender (TF-IDF + cosine, blended scoring, explanations) |
 | `src/app/services/movie-recommender.service.ts` | Client for the `/api` proxy: search, trending, details + credits, recommendations |
 | `src/app/pages/search/` | The page: hero search, spotlight, recommendations, trending |
@@ -70,10 +71,20 @@ npm test
 | `src/styles.scss` | Design tokens, buttons, links |
 
 
-## Deploying the server build
+## Deploying to Vercel
 
-`npm run build` then `npm run serve:ssr:movie-recommender` serves on port 4000. Set
-`TMDB_API_KEY` in the host's environment (it is a server-side secret; it must not be put in any
-`src/` file). Angular only answers
-requests for allow-listed hosts (`localhost` is set in `angular.json`); add your domain there under
-`security.allowedHosts`, or set `NG_ALLOWED_HOSTS=yourdomain.com` on the host.
+`vercel.json` builds the app, serves `dist/movie-recommender/browser` as static files, and sends every
+other request to one function, `api/ssr.mjs`, which runs the server build (TMDB proxy, recommender,
+pages).
+
+1. Import the GitHub repo in Vercel. The settings come from `vercel.json`; leave the framework preset alone.
+2. Settings → Environment Variables:
+   - `TMDB_API_KEY`: your TMDB key.
+   - `NG_ALLOWED_HOSTS`: any extra hostnames, comma-separated, e.g. `movierecommender.vercel.app`.
+     `localhost` and `movie-recommender.nelson-ha.com` are already allowed in `angular.json`.
+3. Settings → Domains: add `movie-recommender.nelson-ha.com`, then add the DNS record Vercel shows
+   (a `CNAME` for `movie-recommender` pointing at Vercel) at your domain registrar.
+4. Redeploy after changing environment variables.
+
+To run the server build yourself: `npm run build`, then `npm run serve:ssr:movie-recommender`
+(port 4000, reads `.env`).

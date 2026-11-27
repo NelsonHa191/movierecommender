@@ -8,7 +8,7 @@ import express, { NextFunction, Request, Response } from 'express';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Candidate, FilmFeatures, rank } from './server/recommender';
+import { Candidate, FilmFeatures, rank } from './recommender';
 
 // Load secrets from a local .env file when present (never committed; see .env.example).
 // In production, set TMDB_API_KEY in the host's environment settings instead.
@@ -97,7 +97,10 @@ const hits = new Map<string, { count: number; reset: number }>();
 
 function rateLimit(req: Request, res: Response, next: NextFunction) {
   const now = Date.now();
-  const ip = req.ip ?? 'unknown';
+  // On Vercel every request arrives through its proxy, so the socket address is Vercel's.
+  // Vercel sets x-real-ip to the visitor's address (and overwrites any client-sent value).
+  const forwarded = process.env['VERCEL'] ? req.headers['x-real-ip'] : undefined;
+  const ip = (typeof forwarded === 'string' && forwarded) || req.ip || 'unknown';
   const entry = hits.get(ip);
   if (!entry || entry.reset < now) {
     if (hits.size > 10_000) hits.clear();

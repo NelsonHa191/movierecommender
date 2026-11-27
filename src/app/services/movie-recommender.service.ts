@@ -29,7 +29,7 @@ export interface MovieDetails extends Movie {
 
 export type TrendingWindow = 'day' | 'week';
 
-/** Our own server's proxy (src/server.ts). The TMDB key never reaches the browser. */
+/** Our own server's proxy (src/server/main.ts). The TMDB key never reaches the browser. */
 const API = '/api';
 const IMG = 'https://image.tmdb.org/t/p';
 

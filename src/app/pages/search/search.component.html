@@ -1,6 +1,91 @@
 <a class="skip" href="#trending">Skip to trending</a>
 
-<header class="nav wrap">
+<!-- One search box, used in the hero and in the sticky bar ------------------>
+<ng-template #searchBox let-where>
+  <div class="search" [class.search--bar]="where === 'bar'" [attr.data-search]="where">
+    <div class="search__box" [class.search__box--open]="dropdownFor(where)">
+      <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+      </svg>
+      <input
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        [attr.aria-label]="'Search films'"
+        [attr.aria-controls]="'search-results-' + where"
+        [attr.aria-expanded]="dropdownFor(where)"
+        [attr.aria-activedescendant]="dropdownFor(where) && activeIndex() >= 0 ? 'opt-' + where + '-' + activeIndex() : null"
+        [placeholder]="where === 'bar' ? 'Search another film…' : 'Search a title, e.g. Interstellar'"
+        autocomplete="off"
+        spellcheck="false"
+        [value]="query()"
+        (input)="onQuery($any($event.target).value)"
+        (keydown)="onKeydown($event)"
+        (focus)="onSearchFocus(where)"
+        (blur)="dropdownOpen.set(false)"
+      />
+      @if (searching() && activeSearch() === where) {
+        <span class="spinner" aria-label="Searching"></span>
+      } @else if (query()) {
+        <button class="search__clear" type="button" (mousedown)="$event.preventDefault()" (click)="clearQuery()" aria-label="Clear search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      } @else {
+        <kbd class="search__kbd" title="Press / to search">/</kbd>
+      }
+    </div>
+
+    @if (dropdownFor(where)) {
+      <ul [id]="'search-results-' + where" class="results" role="listbox" appReveal revealFrom="fade" [revealDuration]="0.18">
+        @for (m of results(); track m.tmdb_id; let i = $index) {
+          <li
+            [id]="'opt-' + where + '-' + i"
+            role="option"
+            class="results__item"
+            [class.results__item--active]="i === activeIndex()"
+            [attr.aria-selected]="i === activeIndex()"
+            appReveal
+            [revealDelay]="i * 0.03"
+            [revealDuration]="0.35"
+            (mousedown)="$event.preventDefault()"
+            (mouseenter)="activeIndex.set(i)"
+            (click)="pick(m)"
+          >
+            <span class="results__thumb">
+              @if (m.poster_path) { <img [src]="m.poster_path" alt="" loading="lazy" /> }
+            </span>
+            <span class="results__text">
+              <span class="results__title">{{ m.title }}</span>
+              <span class="results__meta">
+                {{ year(m) || 'TBA' }}
+                @if (m.vote_average) { · ★ {{ m.vote_average | number: '1.2-2' }} }
+              </span>
+            </span>
+            <svg class="results__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </li>
+        } @empty {
+          @if (!searching()) {
+            <li class="results__empty" role="presentation">No films match “{{ query().trim() }}”.</li>
+          }
+        }
+      </ul>
+    }
+  </div>
+</ng-template>
+
+<!-- STICKY SEARCH BAR ------------------------------------------------------->
+<div class="bar" [class.bar--on]="barVisible()" [attr.inert]="barVisible() ? null : ''">
+  <div class="bar__inner wrap">
+    <a class="nav__mark" href="/" aria-label="Movie Recommender home">
+      <span class="nav__dot" aria-hidden="true"></span>
+      <span class="bar__name">Movie Recommender</span>
+    </a>
+    <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'bar' }" />
+    <a class="nav__link bar__link" href="#trending">Trending</a>
+  </div>
+</div>
+
+<header class="nav wrap" appReveal revealFrom="fade" [revealDuration]="0.8">
   <a class="nav__mark" href="/" aria-label="Movie Recommender home">
     <span class="nav__dot" aria-hidden="true"></span>
     Movie Recommender
@@ -9,10 +94,16 @@
 </header>
 
 <!-- HERO ------------------------------------------------------------------>
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero" aria-labelledby="hero-title" [style.--slide-ms.ms]="slideMs">
   <div class="hero__bg" aria-hidden="true">
-    @for (f of featuredList(); track f.tmdb_id) {
-      <img appReveal revealFrom="scale" [revealDuration]="1.6" [src]="f.backdrop_path" alt="" />
+    @if (slides().length) {
+      <div class="hero__slides" appReveal revealFrom="fade" [revealDuration]="1.4">
+        @for (s of slides(); track s.tmdb_id; let i = $index) {
+          <div class="hero__slide" [class.is-active]="i === slideIndex()">
+            <img [src]="s.backdrop_path" alt="" [attr.fetchpriority]="i === 0 ? 'high' : null" />
+          </div>
+        }
+      </div>
     }
   </div>
 
@@ -23,78 +114,51 @@
       <span class="line line--dim" appReveal [revealDelay]="0.22">Find what to watch next.</span>
     </h1>
 
-    <div class="search" appReveal [revealDelay]="0.36">
-      <div class="search__box" [class.search__box--open]="showDropdown()">
-        <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
-        </svg>
-        <input
-          #searchInput
-          type="text"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls="search-results"
-          [attr.aria-expanded]="showDropdown()"
-          [attr.aria-activedescendant]="activeIndex() >= 0 ? 'opt-' + activeIndex() : null"
-          placeholder="Search a title, e.g. Interstellar"
-          autocomplete="off"
-          spellcheck="false"
-          [value]="query()"
-          (input)="onQuery($any($event.target).value)"
-          (keydown)="onKeydown($event)"
-          (focus)="dropdownOpen.set(true)"
-          (blur)="dropdownOpen.set(false)"
-        />
-        @if (searching()) {
-          <span class="spinner" aria-label="Searching"></span>
-        } @else if (query()) {
-          <button class="search__clear" type="button" (mousedown)="$event.preventDefault()" (click)="clearQuery()" aria-label="Clear search">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
-        } @else {
-          <kbd class="search__kbd">Enter</kbd>
-        }
-      </div>
-
-      @if (showDropdown()) {
-        <ul id="search-results" class="results" role="listbox" appReveal revealFrom="fade" [revealDuration]="0.18">
-          @for (m of results(); track m.tmdb_id; let i = $index) {
-            <li
-              [id]="'opt-' + i"
-              role="option"
-              class="results__item"
-              [class.results__item--active]="i === activeIndex()"
-              [attr.aria-selected]="i === activeIndex()"
-              (mousedown)="$event.preventDefault()"
-              (mouseenter)="activeIndex.set(i)"
-              (click)="pick(m)"
-            >
-              <span class="results__thumb">
-                @if (m.poster_path) { <img [src]="m.poster_path" alt="" loading="lazy" /> }
-              </span>
-              <span class="results__text">
-                <span class="results__title">{{ m.title }}</span>
-                <span class="results__meta">
-                  {{ year(m) || 'TBA' }}
-                  @if (m.vote_average) { · ★ {{ m.vote_average | number: '1.2-2' }} }
-                </span>
-              </span>
-              <svg class="results__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-            </li>
-          } @empty {
-            @if (!searching()) {
-              <li class="results__empty" role="presentation">No films match “{{ query().trim() }}”.</li>
-            }
-          }
-        </ul>
-      }
+    <div #heroSearch class="hero__search" appReveal [revealDelay]="0.36">
+      <ng-container *ngTemplateOutlet="searchBox; context: { $implicit: 'hero' }" />
     </div>
 
-    @if (featured(); as f) {
-      <button class="hero__now" type="button" (click)="pick(f)" appReveal revealFrom="fade" [revealDelay]="0.6">
-        <span class="eyebrow">Trending now</span>
-        <span class="hero__now-title">{{ f.title }} <span class="dim">{{ year(f) }}</span></span>
-      </button>
+    @if (slides().length) {
+      <div
+        class="hero__now"
+        appReveal
+        revealFrom="fade"
+        [revealDelay]="0.6"
+      >
+        <div class="hero__caption" aria-live="polite">
+          @for (c of currentSlideList(); track c.tmdb_id) {
+            <button class="hero__pick" type="button" (click)="pick(c)" appReveal [revealDuration]="0.55">
+              <span class="eyebrow">#{{ slideIndex() + 1 }} trending {{ trendingWindow() === 'week' ? 'this week' : 'today' }}</span>
+              <span class="hero__pick-title">{{ c.title }}</span>
+              <span class="hero__pick-meta">
+                {{ year(c) }}
+                @if (c.vote_average) { · ★ {{ c.vote_average | number: '1.2-2' }} }
+                <span class="hero__pick-cta">
+                  Find similar
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+              </span>
+            </button>
+          }
+        </div>
+
+        <div class="hero__dots" role="group" aria-label="Trending films">
+          @for (s of slides(); track s.tmdb_id; let i = $index) {
+            <button
+              type="button"
+              class="hero__dot"
+              [class.is-active]="i === slideIndex()"
+              [class.is-done]="i < slideIndex()"
+              [class.is-running]="i === slideIndex() && !slidesStatic()"
+              [class.is-paused]="slidesPaused()"
+              [class.is-static]="i === slideIndex() && slidesStatic()"
+              [attr.aria-label]="'Show ' + s.title"
+              [attr.aria-current]="i === slideIndex() ? 'true' : null"
+              (click)="goToSlide(i)"
+            ><span></span></button>
+          }
+        </div>
+      </div>
     }
   </div>
 </section>
@@ -165,7 +229,7 @@
 
     <section class="block wrap" aria-labelledby="recs-title">
       <div class="block__head">
-        <h2 id="recs-title" class="block__title">
+        <h2 id="recs-title" class="block__title" appReveal revealOnView>
           Because you picked <span class="accent-text">{{ s.title }}</span>
         </h2>
         @if (!recsLoading() && recs().length) {
@@ -184,7 +248,7 @@
       } @else {
         <ul class="grid">
           @for (m of recs(); track m.tmdb_id; let i = $index) {
-            <li appReveal [revealDelay]="stagger(i)">
+            <li appReveal revealOnView [revealDelay]="stagger(i)">
               <app-movie-card [movie]="m" (picked)="pick($event)" />
             </li>
           } @empty {
@@ -200,7 +264,7 @@
   <!-- TRENDING ------------------------------------------------------------->
   <section id="trending" class="block wrap" aria-labelledby="trending-title">
     <div class="block__head">
-      <h2 id="trending-title" class="block__title">Trending films</h2>
+      <h2 id="trending-title" class="block__title" appReveal revealOnView>Trending films</h2>
 
       <div class="seg" role="tablist" aria-label="Trending window">
         <span class="seg__pill" [class.seg__pill--right]="trendingWindow() === 'week'" aria-hidden="true"></span>
@@ -221,7 +285,7 @@
     } @else {
       <ul class="grid">
         @for (m of trending(); track m.tmdb_id; let i = $index) {
-          <li appReveal [revealDelay]="stagger(i)">
+          <li appReveal revealOnView [revealDelay]="stagger(i)">
             <app-movie-card [movie]="m" [rank]="i < 10 ? i + 1 : null" (picked)="pick($event)" />
           </li>
         }

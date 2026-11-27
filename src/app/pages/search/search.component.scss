@@ -77,13 +77,6 @@
   overflow: hidden;
   background: var(--bg);
 
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 25%;
-  }
-
   &::after {
     content: '';
     position: absolute;
@@ -91,6 +84,43 @@
     background:
       linear-gradient(180deg, rgb(5 5 6 / 0.55) 0%, rgb(5 5 6 / 0.2) 35%, rgb(5 5 6 / 0.85) 75%, var(--bg) 100%),
       linear-gradient(90deg, rgb(5 5 6 / 0.7) 0%, rgb(5 5 6 / 0) 60%);
+  }
+}
+
+.hero__slides,
+.hero__slide {
+  position: absolute;
+  inset: 0;
+}
+
+/* Cross-fade between films; the active one drifts in slowly (Ken Burns). */
+.hero__slide {
+  opacity: 0;
+  transition: opacity 1.4s var(--ease-enter);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+    transform-origin: 60% 40%;
+  }
+
+  &.is-active {
+    opacity: 1;
+
+    img {
+      animation: drift calc(var(--slide-ms, 7000ms) + 1.5s) cubic-bezier(0.25, 0.1, 0.25, 1) both;
+    }
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: scale(1.09) translate3d(1.2%, 0.6%, 0);
+  }
+  to {
+    transform: scale(1) translate3d(0, 0, 0);
   }
 }
 
@@ -120,34 +150,165 @@
 }
 
 .hero__now {
-  all: unset;
-  cursor: pointer;
   position: absolute;
   right: var(--edge);
   bottom: clamp(48px, 9vh, 96px);
   display: grid;
-  gap: 4px;
-  text-align: right;
+  justify-items: end;
+  gap: 14px;
+  width: min(340px, 30vw);
+}
 
-  .hero__now-title {
-    font-size: 15px;
-    color: var(--ink-2);
-    transition: color var(--m-out) var(--ease);
+.hero__caption {
+  display: grid;
+  min-height: 74px;
+  width: 100%;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.hero__pick {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  text-align: right;
+  border-radius: var(--r-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 6px;
+  }
+}
+
+.hero__pick-title {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.hero__pick-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero__pick-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line-strong);
+  color: var(--ink);
+
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    transition: transform var(--m-out) var(--ease);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero__pick:hover .hero__pick-cta svg {
+    transform: translateX(3px);
+    transition-duration: var(--m-in);
+  }
+}
+
+/* Progress bars: the running one fills over the slide's duration. */
+.hero__dots {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.hero__dot {
+  all: unset;
+  cursor: pointer;
+  flex: 1;
+  padding-block: 8px;
+
+  span {
+    position: relative;
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 0.22);
+    overflow: hidden;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--ink);
+      transform: scaleX(0);
+      transform-origin: left;
+    }
   }
 
-  &:hover .hero__now-title {
-    color: var(--ink);
+  /* Finished bars stay full. The current bar fills over the slide and freezes in place while
+     the slideshow is paused; it shows full only when the slideshow never rotates. */
+  &.is-done span::after,
+  &.is-static span::after {
+    transform: scaleX(1);
+  }
+
+  &.is-active span {
+    background: rgb(255 255 255 / 0.32);
+  }
+
+  &.is-running span::after {
+    animation: fill var(--slide-ms, 7000ms) linear both;
+  }
+
+  &.is-paused span::after {
+    animation-play-state: paused;
+  }
+
+  &:hover span {
+    background: rgb(255 255 255 / 0.4);
   }
 
   &:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 4px;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
 
 @media (max-width: 900px) {
   .hero__now {
-    display: none;
+    position: static;
+    justify-items: start;
+    width: min(420px, 100%);
+  }
+
+  .hero__pick {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .hero__pick-title {
+    font-size: 18px;
   }
 }
 
@@ -156,6 +317,77 @@
 .search {
   position: relative;
   width: min(640px, 100%);
+}
+
+/* ---- Sticky search bar -------------------------------------------------- */
+
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  background: rgb(5 5 6 / 0.72);
+  backdrop-filter: blur(20px) saturate(1.3);
+  border-bottom: 1px solid var(--line);
+  transform: translateY(-100%);
+  opacity: 0;
+  transition:
+    transform 320ms var(--ease-enter),
+    opacity 200ms var(--ease);
+
+  &--on {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.bar__inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 64px;
+}
+
+.bar__link {
+  margin-left: auto;
+}
+
+.search--bar {
+  flex: 1;
+  max-width: 520px;
+
+  .search__box {
+    height: 42px;
+    padding: 0 8px 0 14px;
+    background: rgb(17 18 20 / 0.8);
+  }
+
+  input {
+    font-size: 15px;
+  }
+
+  .search__icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .results {
+    max-height: min(420px, 60vh);
+  }
+}
+
+@media (max-width: 720px) {
+  .bar__name,
+  .bar__link {
+    display: none;
+  }
+
+  .bar__inner {
+    gap: 14px;
+  }
+
+  .search--bar {
+    max-width: none;
+  }
 }
 
 .search__box {
@@ -238,6 +470,8 @@
 }
 
 .search__kbd {
+  min-width: 22px;
+  text-align: center;
   font: 500 11px/1 var(--font);
   color: var(--ink-3);
   padding: 5px 7px;
